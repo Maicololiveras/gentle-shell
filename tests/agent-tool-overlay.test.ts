@@ -76,7 +76,7 @@ test("discoverAgents applies the overlay and reports overlay keys naming no agen
 	mkdirSync(join(agentHome, "agents"), { recursive: true });
 	writeFileSync(join(agentHome, "agents", "worker.md"), "---\nname: worker\ntools:\n  - read\n  - grep\n---\nbody");
 	writeJson(join(configHome, "tools.json"), {
-		worker: { add: ["bash_background"], remove: ["grep"] },
+		worker: { add: ["bash_background"], remove: ["grep", "graph_impact"] },
 		ghost: { add: ["read"] },
 	});
 
@@ -84,6 +84,6 @@ test("discoverAgents applies the overlay and reports overlay keys naming no agen
 	assert.deepEqual(errors, []);
 	const worker = agents.find((agent) => agent.name === "worker");
 	assert.ok(worker, "worker must be discovered");
-	assert.deepEqual(worker.tools, ["read", "bash_background"]);
+	assert.deepEqual(worker.tools, ["read", "graph_guide", "graph_inspect", "graph_register_pattern", "bash_background"]);
 	assert.ok(notices.includes('overlay names unknown agent "ghost"'));
 });

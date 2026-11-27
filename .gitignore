@@ -37,3 +37,8 @@ tmp/
 
 # Scratch directories written by the herdr activity tests
 odd/work/
+
+# Gentle Graph local caches
+.gentle-graph/index.json
+.gentle-graph/profile.json
+.gentle-graph/*.sqlite*

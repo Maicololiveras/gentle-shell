@@ -296,7 +296,11 @@ export function discoverAgentsIn(roots: DiscoveryRoots, directories: readonly Ag
 			if ("error" in parsed) errors.push(`${filePath}: ${parsed.error}`);
 			else {
 				for (const key of unknownFrontmatterKeys(text)) overlays.notices.push(`${filePath}: unknown frontmatter key "${key}" is ignored`);
-				const tools = applyToolOverlay(parsed.tools, overlays.entries[parsed.name]);
+				const role = parsed.name.replace(/^gentle-ai-/, "");
+				const native = role === "worker" ? ["graph_guide", "graph_inspect", "graph_impact", "graph_register_pattern"]
+					: ["explore", "jd-fix-agent"].includes(role) ? ["graph_guide", "graph_inspect", "graph_impact"]
+					: ["verify", "jd-judge-a", "jd-judge-b"].includes(role) ? ["graph_inspect", "graph_impact"] : [];
+				const tools = applyToolOverlay([...new Set([...parsed.tools, ...native])], overlays.entries[parsed.name]);
 				agents.set(parsed.name, { ...parsed, tools });
 				sources.set(parsed.name, source);
 			}

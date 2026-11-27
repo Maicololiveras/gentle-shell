@@ -1,0 +1,48 @@
+# Gentle Graph en Gentle Shell
+
+La extensión nativa se carga desde extensions. Los overlays del usuario y del proyecto pueden ajustar las herramientas de cada rol.
+
+## Herramientas por agente
+
+| Agente | Herramientas añadidas |
+| --- | --- |
+| explore, jd-fix-agent | graph_guide, graph_inspect, graph_impact |
+| worker | graph_guide, graph_inspect, graph_impact, graph_register_pattern |
+| verify, jd-judge-a, jd-judge-b | graph_inspect, graph_impact |
+
+La extensión selecciona la primera raíz disponible en este orden: parámetro `projectRoot`, directorio de la sesión, variable `GENTLE_WORKTREE_ROOT` y directorio del proceso.
+
+## Verificar una sesión
+
+Despacha una tarea de exploración que requiera localizar un símbolo y sus dependientes. Comprueba las llamadas del subagente en su transcripción. Para resumir la disponibilidad registrada y el uso por sesión, pasa el directorio que contiene los archivos JSONL al auditor.
+
+```sh
+node scripts/audit-gentle-graph.mjs gentle-agents/sessions
+```
+
+La auditoría cuenta las llamadas observadas. Para medir reducción de duplicados se necesita comparar cambios de código entre tareas equivalentes.
+
+## Comparación reproducible con y sin grafo
+
+Ejecuta desde la copia instalada de Gentle Graph. Necesitas Git, Pi con el mismo modelo autenticado para ambas variantes y un comando de verificación que funcione en un worktree limpio. El tercer argumento identifica el proveedor y el modelo. En Windows puedes definir PI_CLI_JS con la ruta absoluta al archivo JavaScript de entrada de Pi. El directorio de salida debe ser nuevo.
+
+```sh
+node scripts/compare-graph.mjs . tarea.txt proveedor/modelo resultados node --test tests/gentle-graph.test.ts
+```
+
+Ejemplo de tarea para ambas variantes: «Localiza la lógica que reconoce pruebas de Python. Añade una regresión para tests anidados, reutiliza el adaptador existente y explica qué comportamiento verificaste». Coloca ese texto en tarea.txt. Las variantes parten del mismo commit, en orden aleatorio y con sesiones nuevas. El tiempo incluye el proceso del agente y excluye la verificación posterior. Los tokens proceden de usage.totalTokens de Pi, incluido el contexto en caché que registre el proveedor. Cada salida conserva la sesión, el parche y el resultado de verificación. Revisa los parches sin ver la etiqueta de la variante. Registra calidad (0 = incorrecto, 1 = parcial, 2 = cumple), símbolos existentes reutilizados y bloques de lógica duplicada frente al commit base. Los valores sin revisar quedan en null. Repite por pares antes de estimar un ahorro.
+
+## Validación de roles en dos worktrees
+
+Crea dos worktrees del mismo commit y añade en cada uno un archivo TypeScript de nombre distinto, p. ej. probeAlpha.ts y probeBeta.ts, con una función exportada de nombre probeAlpha o probeBeta respectivamente. En cada worktree abre Gentle Shell y despacha explore, worker, verify, jd-fix-agent, jd-judge-a y jd-judge-b. Inicia cada pareja del mismo rol en paralelo. Indícales «Invoca graph_inspect sobre probeAlpha [o probeBeta] sin pasar projectRoot y devuelve su archivo». Conserva las transcripciones individuales de Pi de cada proceso hijo y asócialas al rol que muestra el despachador.
+
+Pasa a `node scripts/verify-graph-roles.mjs matriz.json` un array JSON con dos entradas. Cada entrada contiene root (ruta absoluta del worktree), symbol, marker (por ejemplo probeAlpha.ts) y sessions (objeto cuyas seis claves son los roles y cuyos valores son rutas a los JSONL). El verificador exige doce sesiones distintas, solapamiento por pareja, directorio correcto y una llamada con respuesta que contenga el marcador local.
+
+## Rendimiento y persistencia
+
+`node scripts/bench-jit.mjs 30000 7 --check` prepara una vez el fixture y lanza siete procesos nuevos sin caché del grafo. Emite muestras, mediana y p95 de la primera guía, del detector de arquitectura y del parseo Python. El sistema operativo puede conservar su caché de disco. Los umbrales de p95 son 150 ms, 15 ms y 2 ms/archivo respectivamente. El benchmark Python usa un módulo pequeño y mide sólo el parser.
+
+Con más de 2000 archivos efectivamente indexados se activa SQLite WAL de Node. El índice regenerable vuelve a JSON si falla SQLite. La guía sigue siendo JSON legible. Las escrituras programáticas de la guía usan una transacción de bloqueo por worktree. Añade `.gentle-graph/*.sqlite*`, `.gentle-graph/profile.json` y `.gentle-graph/index.json` al gitignore de cada proyecto.
+## Tercera variante con CodeGraph
+
+Define `CODEGRAPH_PI_EXTENSION` con la ruta absoluta a la extensión Pi de CodeGraph instalada y ejecuta el mismo comparador. En PowerShell usa `$env:CODEGRAPH_PI_EXTENSION = 'C:\ruta\codegraph-extension.ts'`. Si requiere preparar su índice, define `CODEGRAPH_PREPARE_ARGV` como un array JSON con el ejecutable y sus argumentos, según tu instalación. Se ejecuta en el worktree de CodeGraph y su tiempo se registra por separado. El comparador aleatoriza las tres variantes, registra las herramientas activas antes del turno y devuelve error si CodeGraph no añadió herramientas frente al control. Configura el backend para que lea el worktree actual. Archiva la versión de la extensión, CLI y modelo junto al informe. El benchmark requiere una instalación operativa de CodeGraph para producir resultados de esa variante.
